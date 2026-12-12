@@ -49,7 +49,7 @@ For development with live reload, use `npm run develop`.
 ```bash
 npm run test-component   # Cypress component tests, headless (what CI runs)
 npm run test-gui         # open the Cypress UI
-npm test --prefix server -- --run   # server tests, no database needed (not part of CI)
+npm test --prefix server -- --run   # server tests, no database needed (CI runs them in security-low)
 ```
 
 ## Pipeline setup
