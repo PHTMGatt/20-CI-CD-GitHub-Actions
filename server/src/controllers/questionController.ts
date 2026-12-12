@@ -9,7 +9,8 @@ export const getRandomQuestions = async (_req: Request, res: Response) => {
       { $sample: { size: 10 } },
       { $project: { __v: 0 } }]);
     res.status(200).json(questions);
-  } catch (err: any) {
-    res.status(500).json({ error: err.message });
+  } catch (err) {
+    console.error('Could not load questions:', err);
+    res.status(500).json({ error: 'Could not load the questions.' });
   }
 };
