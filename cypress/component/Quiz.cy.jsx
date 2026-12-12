@@ -45,4 +45,46 @@ describe('Quiz Component', () => {
     cy.get('.card').should('be.visible');
     cy.get('h2').should('not.be.empty');
   });
+
+  const answerWith = (reply) => cy.intercept('GET', '/api/questions/random', reply);
+
+  [
+    ['the server fails', { statusCode: 500, body: { error: 'Could not load the questions.' } }],
+    ['there are no questions', { statusCode: 200, body: [] }],
+  ].forEach(([name, reply]) => {
+    it(`should offer another try when ${name}`, () => {
+      answerWith(reply);
+      cy.mount(<Quiz />);
+      cy.contains('button', 'Start Quiz').click();
+      cy.contains('could not be loaded').should('be.visible');
+      cy.get('[role="status"]').should('not.exist');
+
+      answerWith({ fixture: 'questions.json' });
+      cy.contains('button', 'Try Again').click();
+      cy.contains('h2', 'Which is the correct answer?');
+      cy.contains('could not be loaded').should('not.exist');
+    });
+  });
+
+  it('should not bring back the old questions when a restart fails', () => {
+    cy.mount(<Quiz />);
+    cy.contains('button', 'Start Quiz').click();
+    cy.contains('button', '1').click();
+
+    answerWith({ statusCode: 500, body: {} });
+    cy.contains('button', 'Take New Quiz').click();
+    cy.contains('could not be loaded').should('be.visible');
+    cy.contains('Which is the correct answer?').should('not.exist');
+    cy.contains('button', 'Try Again');
+  });
+
+  it('should stop waiting for a server that never answers', () => {
+    const timeout = AbortSignal.timeout.bind(AbortSignal);
+    cy.stub(AbortSignal, 'timeout').callsFake(() => timeout(300));
+    answerWith({ fixture: 'questions.json', delay: 60000 });
+    cy.mount(<Quiz />);
+    cy.contains('button', 'Start Quiz').click();
+    cy.contains('button', 'Loading').should('be.disabled');
+    cy.contains('could not be loaded').should('be.visible');
+  });
 });

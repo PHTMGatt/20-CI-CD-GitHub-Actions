@@ -2,7 +2,8 @@ import type { Question } from '../models/Question.js';
 
 export const getQuestions = async (): Promise<Question[]> => {
   try {
-    const response = await fetch('/api/questions/random');
+    // Give up on a server that never answers, so the player can try again.
+    const response = await fetch('/api/questions/random', { signal: AbortSignal.timeout(20_000) });
     if (!response.ok) {
       throw new Error('Network response was not ok');
     }
