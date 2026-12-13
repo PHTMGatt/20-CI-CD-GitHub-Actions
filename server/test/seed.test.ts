@@ -4,6 +4,8 @@ import { replaceQuestions } from '../src/seeds/replaceQuestions.js';
 
 afterEach(() => { vi.restoreAllMocks(); });
 
+const question = (_id: string) => ({ _id, question: 'Which one?', answers: [{ text: 'This', isCorrect: true }] });
+
 // A stand-in for the collection. No database is used.
 function bank(ids: string[]) {
   const stored = new Set(ids);
@@ -22,14 +24,23 @@ function bank(ids: string[]) {
 
 test('a deploy swaps the questions without ever leaving the quiz empty', async () => {
   const { stored, sizes } = bank(['old1', 'old2']);
-  await replaceQuestions([{ _id: 'new1' }, { _id: 'new2' }]);
+  await replaceQuestions([question('new1'), question('new2')]);
   expect([...stored]).toEqual(['new1', 'new2']);
   expect(Math.min(...sizes)).toBeGreaterThan(0);
+});
+
+test('a broken question file changes nothing', async () => {
+  const { stored, insert } = bank(['old1', 'old2']);
+  for (const broken of [[], [question('new1'), { _id: 'new2' }], [{ ...question('new1'), answers: [] }], {}]) {
+    await expect(replaceQuestions(broken as never)).rejects.toThrow('The old questions stay');
+  }
+  expect(insert).not.toHaveBeenCalled();
+  expect([...stored]).toEqual(['old1', 'old2']);
 });
 
 test('a failed deploy keeps the questions that were there', async () => {
   const { stored, insert } = bank(['old1', 'old2']);
   insert.mockRejectedValue(new Error('storage unavailable') as never);
-  await expect(replaceQuestions([{ _id: 'new1' }])).rejects.toThrow('storage unavailable');
+  await expect(replaceQuestions([question('new1')])).rejects.toThrow('storage unavailable');
   expect([...stored]).toEqual(['old1', 'old2']);
 });
