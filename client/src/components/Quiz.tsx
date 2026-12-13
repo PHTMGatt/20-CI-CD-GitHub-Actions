@@ -1,4 +1,4 @@
-import { useState, } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Question } from '../models/Question.js';
 import { getQuestions } from '../services/questionApi.js';
 
@@ -10,6 +10,13 @@ const Quiz = () => {
   const [quizStarted, setQuizStarted] = useState(false);
   const [loading, setLoading] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
+
+  const headingRef = useRef<HTMLHeadingElement>(null);
+
+  // Every new screen starts at its heading, so keyboard and screen-reader players hear what changed.
+  useEffect(() => {
+    headingRef.current?.focus();
+  }, [quizStarted, currentQuestionIndex, quizCompleted]);
 
   const handleAnswerClick = (isCorrect: boolean) => {
     if (isCorrect) {
@@ -66,7 +73,7 @@ const Quiz = () => {
   if (quizCompleted) {
     return (
       <div className="card p-4 text-center">
-        <h2>Quiz Completed</h2>
+        <h2 ref={headingRef} tabIndex={-1} style={{ outlineStyle: 'none' }}>Quiz Completed</h2>
         <div className="alert alert-success">
           Your score: {score}/{questions.length}
         </div>
@@ -81,7 +88,7 @@ const Quiz = () => {
 
   return (
     <div className='card p-4'>
-      <h2>{currentQuestion.question}</h2>
+      <h2 ref={headingRef} tabIndex={-1} style={{ outlineStyle: 'none' }}>{currentQuestion.question}</h2>
       <div className="mt-3">
       {currentQuestion.answers.map((answer, index) => (
         <div key={index} className="d-flex align-items-center mb-2">

@@ -32,6 +32,21 @@ describe('Quiz Component', () => {
     });
   });
 
+  it('moves focus to the next question heading', () => {
+    cy.fixture('questions.json').then(([first]) => {
+      answerWith({ body: [first, { ...first, question: 'Second question?' }] });
+    });
+    cy.mount(<Quiz />);
+    cy.contains('button', 'Start Quiz').click();
+    cy.contains('button', '1').click();
+
+    cy.contains('h2', 'Second question?').should('have.focus')
+      .and('have.css', 'outline-style', 'none');
+
+    cy.contains('button', '1').click();
+    cy.contains('h2', 'Quiz Completed').should('have.focus');
+  });
+
   it('should answer questions and complete the quiz', () => {
     cy.mount(<Quiz />);
     cy.get('button').contains('Start Quiz').click();
