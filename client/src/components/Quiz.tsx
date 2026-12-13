@@ -33,6 +33,7 @@ const Quiz = () => {
 
   const handleStartQuiz = async () => {
     setLoading(true);
+    setLoadFailed(false);
     try {
       const questions = await getQuestions();
 
@@ -41,7 +42,6 @@ const Quiz = () => {
       }
 
       setQuestions(questions);
-      setLoadFailed(false);
       setQuizStarted(true);
       setQuizCompleted(false);
       setScore(0);

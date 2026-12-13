@@ -47,6 +47,23 @@ describe('Quiz Component', () => {
     cy.contains('h2', 'Quiz Completed').should('have.focus');
   });
 
+  it('clears the alert while retrying and alerts again on failure', () => {
+    const failure = { statusCode: 500, body: {} };
+    answerWith(failure);
+    cy.mount(<Quiz />);
+    cy.contains('button', 'Start Quiz').click();
+    cy.get('[role="alert"]').should('be.visible');
+
+    let release;
+    const pending = new Cypress.Promise(resolve => { release = resolve; });
+    answerWith(req => pending.then(() => req.reply(failure)));
+    cy.contains('button', 'Try Again').click();
+    cy.contains('button', 'Loading...').should('be.disabled');
+    cy.get('[role="alert"]').should('not.exist').then(() => release());
+    cy.get('[role="alert"]').should('be.visible').and('contain', 'could not be loaded');
+    cy.contains('button', 'Try Again').should('be.enabled');
+  });
+
   it('should answer questions and complete the quiz', () => {
     cy.mount(<Quiz />);
     cy.get('button').contains('Start Quiz').click();
