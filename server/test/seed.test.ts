@@ -1,10 +1,22 @@
 import { afterEach, expect, test, vi } from 'vitest';
+import questions from '../src/seeds/pythonQuestions.json';
 import Question from '../src/models/Question.js';
 import { replaceQuestions } from '../src/seeds/replaceQuestions.js';
 
 afterEach(() => { vi.restoreAllMocks(); });
 
 const question = (_id: string) => ({ _id, question: 'Which one?', answers: [{ text: 'This', isCorrect: true }] });
+
+test('every shipped question has exactly one correct answer', () => {
+  const invalid = questions.filter(({ answers }) => answers.filter(answer => answer.isCorrect).length !== 1);
+  expect(invalid.map(({ question }) => question)).toEqual([]);
+});
+
+test('range scores the Python 3 sequence description as correct', () => {
+  const range = questions.find(({ question }) => question === 'What does the range function do?');
+  expect(range?.answers.filter(answer => answer.isCorrect).map(answer => answer.text))
+    .toEqual(['Creates an immutable sequence of integers']);
+});
 
 // A stand-in for the collection. No database is used.
 function bank(ids: string[]) {

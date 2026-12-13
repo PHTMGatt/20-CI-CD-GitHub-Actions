@@ -101,8 +101,8 @@
   {
     "question": "What does the range function do?",
     "answers": [
-      { "text": "Generates a list of numbers", "isCorrect": true },
-      { "text": "Creates an iterator that generates a sequence of numbers", "isCorrect": true },
+      { "text": "Generates a list of numbers", "isCorrect": false },
+      { "text": "Creates an immutable sequence of integers", "isCorrect": true },
       { "text": "Creates a list of tuples", "isCorrect": false },
       { "text": "Generates random numbers", "isCorrect": false }
     ]
