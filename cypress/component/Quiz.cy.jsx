@@ -20,6 +20,18 @@ describe('Quiz Component', () => {
     cy.get('h2').should('not.be.empty');
   });
 
+  it('names each answer button with its number and answer text', () => {
+    cy.mount(<Quiz />);
+    cy.contains('button', 'Start Quiz').click();
+
+    cy.fixture('questions.json').then(([question]) => {
+      question.answers.forEach((answer, index) => {
+        cy.get('.card button').eq(index)
+          .should('have.attr', 'aria-label', `${index + 1}. ${answer.text}`);
+      });
+    });
+  });
+
   it('should answer questions and complete the quiz', () => {
     cy.mount(<Quiz />);
     cy.get('button').contains('Start Quiz').click();
