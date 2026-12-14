@@ -73,7 +73,17 @@ Render settings, read on 2026-12-13:
 | Start Command | `npm run start` |
 | Variables | `MONGODB_URI`. Render sets `PORT`, and `NODE_ENV=production` [at run time only](https://render.com/docs/environment-variables). Don't add `NODE_ENV`: the build would see it and skip its own tools. |
 
-So every deploy replaces the stored questions with the ones in `server/src/seeds/pythonQuestions.json`. The swap is one step: a deploy that stops before the swap changes nothing, and two at once still leave one full set. Clearing away old copies comes after the swap; if that fails, the seed logs it and still succeeds.
+So every deploy loads the questions in `server/src/seeds/pythonQuestions.json`:
+
+- **Already live?** Nothing changes.
+- **Different?** The stored questions are first saved, exactly as they are, in a collection of their own. The build log names it: `Saved the 20 questions being replaced as questions_backup_...`. If saving fails, so does the deploy, and the live questions stay.
+- **The swap is one step:** a deploy that stops before it changes nothing, and two at once still leave one full set. Clearing away unfinished copies comes after it; if that fails, the seed logs it and still succeeds.
+
+Saved sets are never cleared automatically. There is one for each time the questions change.
+
+### Before a merge
+
+Put `[skip render]` in the pull request title, and merge with a merge commit or a squash, so the phrase ends up in the commit message on `main`. Render then [skips its own deploy](https://render.com/docs/deploys) and only the hook's remains. See the first known issue for why.
 
 ### After a deploy
 
@@ -86,11 +96,19 @@ Open the site, start a quiz and see a real question. The deploy workflow only as
 
 Rolling back the app doesn't roll back the questions, because a rollback doesn't run the build or the seed again. Both versions read the same question format, so the older app works with the newer questions.
 
+To put the old questions back as well, do this **before** rolling back the app:
+
+1. Find the name in the build log of the deploy that replaced them: `questions_backup_...`.
+2. Render dashboard, Environment: add `RESTORE_QUESTIONS` with that name, then "Save, rebuild, and deploy". A wrong name fails the build, changes nothing and lists the saved sets in the log.
+3. Open the site, start a quiz and see a real question.
+
+Every later deploy keeps the restored questions until you remove `RESTORE_QUESTIONS`. A restore saves what it replaces too, so it can be undone the same way.
+
 Render [turns off automatic deploys](https://render.com/docs/rollbacks) after a rollback. The deploy hook in `deploy.yml` still works, so don't merge to `main` until it is fixed.
 
 ### Known issues
 
-- **Every merge deploys twice:** once from the `deploy.yml` hook and once from Render's own "After CI Checks Pass" setting. Recommended, not done yet: set Auto-Deploy to Off on Render and keep the hook, so the pipeline in this repo is the only trigger. To undo it, turn the setting back on.
+- **A merge can deploy twice:** once from the `deploy.yml` hook, and again when the nightly security scan finishes on the new commit, because Render's own "After CI Checks Pass" setting sees its first passed check. The second one finds the questions already live and leaves them alone. `[skip render]` avoids it for one merge. The lasting fix is to set Auto-Deploy to Off on Render and keep the hook.
 - **The browser receives the correct answers** with the questions, so a player can look them up. Fixing that means scoring on the server.
 
 ## What I learned / built
