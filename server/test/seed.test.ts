@@ -1,11 +1,11 @@
-import { afterEach, expect, test, vi } from 'vitest';
+import mongoose from 'mongoose';
+import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
 import questions from '../src/seeds/pythonQuestions.json';
 import Question from '../src/models/Question.js';
 import { replaceQuestions } from '../src/seeds/replaceQuestions.js';
 
-afterEach(() => { vi.restoreAllMocks(); });
-
-const question = (_id: string) => ({ _id, question: 'Which one?', answers: [{ text: 'This', isCorrect: true }] });
+const question = (name: string) => ({ question: name, answers: [{ text: 'This', isCorrect: true }, { text: 'That', isCorrect: false }] });
+const version = (name: string, size = 20) => Array.from({ length: size }, (_, i) => question(`${name} ${i}`));
 
 test('every shipped question has exactly one correct answer', () => {
   const invalid = questions.filter(({ answers }) => answers.filter(answer => answer.isCorrect).length !== 1);
@@ -18,41 +18,72 @@ test('range scores the Python 3 sequence description as correct', () => {
     .toEqual(['Creates an immutable sequence of integers']);
 });
 
-// A stand-in for the collection. No database is used.
-function bank(ids: string[]) {
-  const stored = new Set(ids);
-  const sizes: number[] = [];
-  vi.spyOn(Question, 'distinct').mockImplementation((async () => [...stored]) as never);
-  const insert = vi.spyOn(Question, 'insertMany').mockImplementation((async (added: { _id: string }[]) => {
-    added.forEach(({ _id }) => stored.add(_id));
-    sizes.push(stored.size);
-  }) as never);
-  vi.spyOn(Question, 'deleteMany').mockImplementation((async ({ _id }: { _id: { $in: string[] } }) => {
-    _id.$in.forEach((id) => stored.delete(id));
-    sizes.push(stored.size);
-  }) as never);
-  return { stored, sizes, insert };
-}
+// These need a real database, because the swap is the database's own. They empty it, so only one on this computer will do.
+// CI starts one. Elsewhere, set TEST_MONGODB_URI to run them.
+const uri = process.env.TEST_MONGODB_URI;
+if (process.env.CI && !uri) throw new Error('CI must run the seed tests against a database.');
+if (uri && !/^mongodb:\/\/(127\.0\.0\.1|localhost)(:\d+)?\/[^/]*test[^/]*$/.test(uri)) throw new Error('TEST_MONGODB_URI must be a test database on this computer.');
 
-test('a deploy swaps the questions without ever leaving the quiz empty', async () => {
-  const { stored, sizes } = bank(['old1', 'old2']);
-  await replaceQuestions([question('new1'), question('new2')]);
-  expect([...stored]).toEqual(['new1', 'new2']);
-  expect(Math.min(...sizes)).toBeGreaterThan(0);
-});
+describe.skipIf(!uri)('replacing the live questions', () => {
+  const stored = async () => (await Question.find().lean()).map((row) => row.question).sort();
+  const names = (questions: { question: string }[]) => questions.map((row) => row.question).sort();
+  const leftovers = async () => (await mongoose.connection.db!.listCollections({ name: /incoming/ }).toArray()).map(({ name }) => name);
 
-test('a broken question file changes nothing', async () => {
-  const { stored, insert } = bank(['old1', 'old2']);
-  for (const broken of [[], [question('new1'), { _id: 'new2' }], [{ ...question('new1'), answers: [] }], {}]) {
-    await expect(replaceQuestions(broken as never)).rejects.toThrow('The old questions stay');
-  }
-  expect(insert).not.toHaveBeenCalled();
-  expect([...stored]).toEqual(['old1', 'old2']);
-});
+  beforeAll(async () => { await mongoose.connect(uri!); });
+  beforeEach(async () => {
+    vi.restoreAllMocks();
+    await mongoose.connection.dropDatabase();
+    await Question.insertMany(version('old'));
+  });
+  afterAll(async () => { await mongoose.disconnect(); });
 
-test('a failed deploy keeps the questions that were there', async () => {
-  const { stored, insert } = bank(['old1', 'old2']);
-  insert.mockRejectedValue(new Error('storage unavailable') as never);
-  await expect(replaceQuestions([question('new1')])).rejects.toThrow('storage unavailable');
-  expect([...stored]).toEqual(['old1', 'old2']);
+  test('the new questions replace the old ones', async () => {
+    await replaceQuestions(version('new', 12));
+    expect(await stored()).toEqual(names(version('new', 12)));
+    expect(await leftovers()).toEqual([]);
+  });
+
+  test('the first seed fills an empty database', async () => {
+    await mongoose.connection.dropDatabase();
+    await replaceQuestions(version('new'));
+    expect(await stored()).toEqual(names(version('new')));
+  });
+
+  test('seeds at the same time leave one full set, and visitors only ever see a full set', async () => {
+    const versions = ['old', 'a', 'b', 'c', 'd'].map((name) => names(version(name)));
+    for (let round = 0; round < 10; round++) {
+      let seeding = true;
+      const visitor = (async () => {
+        let visits = 0;
+        do { expect(versions).toContainEqual(await stored()); visits++; } while (seeding);
+        return visits;
+      })();
+      await Promise.all(['a', 'b', 'c', 'd'].map((name) => replaceQuestions(version(name)))).finally(() => { seeding = false; });
+      expect(await visitor).toBeGreaterThan(0);
+      expect(versions.slice(1)).toContainEqual(await stored());
+    }
+    expect(await leftovers()).toEqual([]);
+  });
+
+  test('a seed cut off before the swap changes nothing, and its copy is cleared away later', async () => {
+    const { db } = mongoose.connection;
+    const old = `questions_incoming_${mongoose.Types.ObjectId.createFromTime(Date.now() / 1000 - 7200)}`;
+    const running = `questions_incoming_${new mongoose.Types.ObjectId()}`;
+    for (const name of [old, running]) await db!.collection(name).insertOne({ question: 'half' });
+    expect(await stored()).toEqual(names(version('old')));
+    await replaceQuestions(version('new'));
+    expect(await stored()).toEqual(names(version('new')));
+    expect(await leftovers(), 'another seed may still be using its copy').toEqual([running]);
+  });
+
+  test('a broken question file changes nothing', async () => {
+    const good = question('good');
+    const unanswerable = { question: 'bad', answers: [{ text: 'This', isCorrect: false }, { text: 'That', isCorrect: false }] };
+    for (const broken of [[], {}, [good, { question: 'bad' }], [good, { question: 'bad', answers: [] }], [good, unanswerable]]) {
+      await expect(replaceQuestions(broken as never)).rejects.toThrow('The old questions stay');
+    }
+    await expect(replaceQuestions([good, { answers: good.answers }] as never)).rejects.toThrow('question');
+    expect(await stored()).toEqual(names(version('old')));
+    expect(await leftovers()).toEqual([]);
+  });
 });
