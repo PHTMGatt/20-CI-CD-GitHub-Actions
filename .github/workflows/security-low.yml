@@ -1,5 +1,5 @@
 # security-low
-# LOW: every PR and every claude-forge push. Secrets scan, npm audit, config check and build (a few minutes).
+# LOW: every PR and every claude-forge push. Secrets scan, npm audit, config check, build and tests (a few minutes).
 # Read-only: no secrets, no deploys.
 name: security-low
 
@@ -25,6 +25,11 @@ jobs:
     name: low (secrets, audit, config, build)
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    services:
+      # An empty database for the seed tests. It is gone when the job ends.
+      mongo:
+        image: mongo:8
+        ports: ["27017:27017"]
     steps:
       - uses: actions/checkout@v4
 
@@ -92,3 +97,11 @@ jobs:
         run: |
           npm run build --prefix server
           npm run build --prefix client
+
+      - name: Test the server
+        env:
+          TEST_MONGODB_URI: mongodb://127.0.0.1:27017/quiztest
+        run: npm test --prefix server -- --run
+
+      - name: Test how the page loads its questions
+        run: npm test --prefix client -- --run
