@@ -20,7 +20,7 @@ test('loads questions without AbortSignal.timeout and cancels a slow request', a
     signal.addEventListener('abort', () => reject(new Error('aborted')));
   }));
   const failure = expect(getQuestions()).rejects.toThrow('aborted');
-  await vi.advanceTimersByTimeAsync(19_999);
+  await vi.advanceTimersByTimeAsync(74_999);
   expect(fetch.mock.calls[1][1].signal.aborted).toBe(false);
   await vi.advanceTimersByTimeAsync(1);
   await failure;
