@@ -132,12 +132,12 @@ describe('Quiz Component', () => {
 
   it('should stop waiting for a server that never answers', () => {
     const timeout = AbortSignal.timeout.bind(AbortSignal);
-    cy.stub(AbortSignal, 'timeout').as('timeout').callsFake(() => timeout(300));
+    cy.stub(AbortSignal, 'timeout').as('wait').callsFake(() => timeout(300));
     answerWith({ fixture: 'questions.json', delay: 60000 });
     cy.mount(<Quiz />);
     cy.contains('button', 'Start Quiz').click();
     cy.contains('button', 'Loading').should('be.disabled');
-    cy.get('@timeout').should('have.been.calledWith', 75_000);
+    cy.get('@wait').should('have.been.calledWith', 75_000);
     cy.contains('could not be loaded').should('be.visible');
   });
 });
