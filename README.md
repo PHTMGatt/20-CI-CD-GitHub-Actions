@@ -97,4 +97,4 @@ Render [turns off automatic deploys](https://render.com/docs/rollbacks) after a 
 
 - Splitting CI and CD into separate workflows, and making deploys fire only on a merged pull request rather than any closed one.
 - Keeping a deploy hook in a GitHub secret and failing the job loudly (`curl --fail`) if the hook call breaks.
-- Running component tests with Cypress against a mocked API so the pipeline needs no database.
+- Running component tests with Cypress against a mocked API, so those tests need no database.
