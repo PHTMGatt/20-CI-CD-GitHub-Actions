@@ -76,6 +76,14 @@ describe.skipIf(!uri)('replacing the live questions', () => {
     expect(await leftovers(), 'another seed may still be using its copy').toEqual([running]);
   });
 
+  test('a clean-up that fails after the swap does not fail the seed', async () => {
+    const warned = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.spyOn(mongoose.connection.db!, 'listCollections').mockImplementationOnce(() => { throw new Error('listing refused'); });
+    await expect(replaceQuestions(version('new'))).resolves.toBeUndefined();
+    expect(await stored()).toEqual(names(version('new')));
+    expect(warned).toHaveBeenCalled();
+  });
+
   test('a broken question file changes nothing', async () => {
     const good = question('good');
     const unanswerable = { question: 'bad', answers: [{ text: 'This', isCorrect: false }, { text: 'That', isCorrect: false }] };

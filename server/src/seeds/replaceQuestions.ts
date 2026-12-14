@@ -23,11 +23,16 @@ export async function replaceQuestions(questions: SeedQuestion[]) {
   await copy.insertMany(rows.map((row) => row.toObject()));
   await copy.rename(Question.collection.collectionName, { dropTarget: true });
 
+  // The new questions are live from here on, so a failed clean-up is logged and not reported as a failed seed.
   // A run that was cut off leaves its copy behind. Only clear old ones: a newer one may belong to a run still going.
-  for (const { name } of await db.listCollections({}, { nameOnly: true }).toArray()) {
-    const id = name.startsWith(incoming) ? name.slice(incoming.length) : '';
-    if (mongoose.isObjectIdOrHexString(id) && new mongoose.Types.ObjectId(id).getTimestamp().getTime() < Date.now() - anHour) {
-      await db.dropCollection(name);
+  try {
+    for (const { name } of await db.listCollections({}, { nameOnly: true }).toArray()) {
+      const id = name.startsWith(incoming) ? name.slice(incoming.length) : '';
+      if (mongoose.isObjectIdOrHexString(id) && new mongoose.Types.ObjectId(id).getTimestamp().getTime() < Date.now() - anHour) {
+        await db.dropCollection(name);
+      }
     }
+  } catch (err) {
+    console.warn('The new questions are in place, but old copies could not be cleared:', (err as Error).message);
   }
 }
