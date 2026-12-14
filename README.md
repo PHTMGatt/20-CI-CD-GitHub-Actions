@@ -23,14 +23,14 @@ A MERN tech quiz used to practise a real delivery pipeline: Cypress component te
 
 | Area | Tools |
 |---|---|
-| Front end | React 18, TypeScript, Vite |
-| Back end | Node.js, Express 4, Mongoose, MongoDB |
-| Testing | Cypress 13 (component tests) |
+| Front end | React 19, TypeScript, Vite 8 |
+| Back end | Node.js 22, Express 5, Mongoose 9, MongoDB |
+| Testing | Cypress 16 (component tests), Vitest (server and page loading) |
 | CI/CD | GitHub Actions, Render |
 
 ## Run it locally
 
-Needs Node.js and a MongoDB database. Copy `server/.env.EXAMPLE` to `server/.env` and set:
+Needs Node.js 22 and a MongoDB database. Copy `server/.env.EXAMPLE` to `server/.env` and set:
 
 - `MONGODB_URI`
 - `PORT` (optional, defaults to 3001)
@@ -49,12 +49,44 @@ For development with live reload, use `npm run develop`.
 ```bash
 npm run test-component   # Cypress component tests, headless (what CI runs)
 npm run test-gui         # open the Cypress UI
-npm test --prefix server -- --run   # server tests, no database needed (CI runs them in security-low)
+npm test --prefix server -- --run   # server tests (CI runs them in security-low)
+npm test --prefix client -- --run   # how the page loads its questions (CI too)
 ```
+
+The tests that replace the stored questions are skipped unless `TEST_MONGODB_URI` names a local test database, such as `mongodb://127.0.0.1:27017/quiztest`. They empty it. CI starts its own.
 
 ## Pipeline setup
 
 The deploy workflow needs one repository secret, `RENDER_DEPLOY_HOOK`, holding the Render deploy hook URL. It is never stored in the repo.
+
+Render settings, read on 2026-12-13:
+
+| Setting | Value |
+|---|---|
+| Live commit | `47ea234` (record the new one here before each release) |
+| Build Command | `npm run render-build && npm run seed` |
+| Start Command | `npm run start` |
+| Variables | `MONGODB_URI`. Render sets `PORT`, and `NODE_ENV=production` [at run time only](https://render.com/docs/environment-variables). Don't add `NODE_ENV`: the build would see it and skip its own tools. |
+
+So every deploy replaces the stored questions with the ones in `server/src/seeds/pythonQuestions.json`. The swap is one step: a deploy that stops halfway changes nothing, and two at once still leave one full set.
+
+### After a deploy
+
+Open the site, start a quiz and see a real question. The deploy workflow only asks Render to start, so a green run does not show that the site works.
+
+### Way back
+
+1. Render dashboard, Events, roll back to the deploy of the live commit in the table above. The commands and variables stay as they are.
+2. Open the site, start a quiz and see a real question.
+
+Rolling back the app doesn't roll back the questions, because a rollback doesn't run the build or the seed again. Both versions read the same question format, so the older app works with the newer questions.
+
+Render [turns off automatic deploys](https://render.com/docs/rollbacks) after a rollback. The deploy hook in `deploy.yml` still works, so don't merge to `main` until it is fixed.
+
+### Known issues
+
+- **Every merge deploys twice:** once from the `deploy.yml` hook and once from Render's own "After CI Checks Pass" setting. Recommended, not done yet: set Auto-Deploy to Off on Render and keep the hook, so the pipeline in this repo is the only trigger. To undo it, turn the setting back on.
+- **The browser receives the correct answers** with the questions, so a player can look them up. Fixing that means scoring on the server.
 
 ## What I learned / built
 
