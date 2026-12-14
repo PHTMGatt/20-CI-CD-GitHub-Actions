@@ -1,23 +1,28 @@
-# CI/CD Pipeline with GitHub Actions and Render
+# CI/CD Tech Quiz
 
-A MERN tech quiz used to practise a real delivery pipeline: Cypress component tests run on every pull request, and a merge to `main` builds the app and deploys it to Render.
+A delivery pipeline built around a small MERN quiz: every pull request is built and tested, and merging to `main` deploys to Render.
+
+**Live app:** https://two0-ci-cd-github-actions-zubp.onrender.com (free hosting: the first visit after a quiet spell can take up to a minute to wake up)
 
 ![Tech quiz question screen](docs/screenshot.png)
 
-**Live app:** https://two0-ci-cd-github-actions-zubp.onrender.com
+```mermaid
+flowchart LR
+  A[Pull request] --> B[Build + Cypress component tests]
+  A --> C[Secret scan, npm audit, server and client tests]
+  B --> D{Merged to main?}
+  C --> D
+  D -- yes --> E[Build again, then call the Render deploy hook]
+```
 
-> Hosted on Render's free tier, so the first visit after a quiet spell can take a while to wake up.
-
-![Cypress results from an earlier version of the CI workflow](./Assets/19-Actions-Cypress-Tests.png)
-
-*Cypress results from an earlier version of the workflow, which ran a Node 18, 20 and 22 matrix. The current workflow runs on Node 22 only.*
+**Who did what:** coursework by Bryen Gatt. The first version of the quiz app and its questions came from the course starter. My work is the pipeline and the deployment, and later the server tests, the error handling and the accessibility fixes in the quiz.
 
 ## What it does
 
-- **CI** (`.github/workflows/tests.yml`): on pull requests to `develop` or `main`, installs with `npm ci`, builds the app and runs the Cypress component tests.
-- **CD** (`.github/workflows/deploy.yml`): runs only when a pull request into `main` is closed and merged. It installs, verifies the production build, then calls the Render deploy hook once.
+- **CI** ([`tests.yml`](.github/workflows/tests.yml)): on pull requests to `develop` or `main`, installs with `npm ci`, builds the app and runs the Cypress component tests.
+- **Security checks** ([`security-low.yml`](.github/workflows/security-low.yml)): on every pull request, scans for committed secrets, audits packages and runs the server and client tests against a throwaway MongoDB. Package advisories are reported as warnings and don't block a merge.
+- **CD** ([`deploy.yml`](.github/workflows/deploy.yml)): runs only when a pull request into `main` is closed and merged. It installs, verifies the production build, then calls the Render deploy hook once.
 - **The app:** a React and TypeScript quiz served by an Express API, with questions stored in MongoDB.
-- **Branching:** `feature/*` to `develop` to `main`.
 
 ## Tech stack
 
