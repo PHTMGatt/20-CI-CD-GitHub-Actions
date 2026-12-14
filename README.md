@@ -73,7 +73,7 @@ Render settings, read on 2026-12-13:
 | Start Command | `npm run start` |
 | Variables | `MONGODB_URI`. Render sets `PORT`, and `NODE_ENV=production` [at run time only](https://render.com/docs/environment-variables). Don't add `NODE_ENV`: the build would see it and skip its own tools. |
 
-So every deploy replaces the stored questions with the ones in `server/src/seeds/pythonQuestions.json`. The swap is one step: a deploy that stops halfway changes nothing, and two at once still leave one full set. Clearing away old copies comes after the swap; if that fails, the seed logs it and still succeeds.
+So every deploy replaces the stored questions with the ones in `server/src/seeds/pythonQuestions.json`. The swap is one step: a deploy that stops before the swap changes nothing, and two at once still leave one full set. Clearing away old copies comes after the swap; if that fails, the seed logs it and still succeeds.
 
 ### After a deploy
 
