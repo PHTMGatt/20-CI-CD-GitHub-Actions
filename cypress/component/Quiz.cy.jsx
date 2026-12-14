@@ -64,30 +64,38 @@ describe('Quiz Component', () => {
     cy.contains('button', 'Try Again').should('be.enabled');
   });
 
-  it('should answer questions and complete the quiz', () => {
+  // In the fixture the first answer is the correct one.
+  const quizOf = (...names) => cy.fixture('questions.json')
+    .then(([first]) => { answerWith({ body: names.map(question => ({ ...first, question })) }); });
+  const answer = (question, number) => {
+    cy.contains('h2', question);
+    cy.get('.card button').eq(number - 1).click();
+  };
+
+  it('counts only the correct answers', () => {
+    quizOf('First?', 'Second?', 'Third?');
     cy.mount(<Quiz />);
-    cy.get('button').contains('Start Quiz').click();
-
-    // Answer questions
-    cy.get('button').contains('1').click();
-
-    // Verify the quiz completion
-    cy.get('.alert-success').should('be.visible').and('contain', 'Your score');
+    cy.contains('button', 'Start Quiz').click();
+    answer('First?', 1);
+    answer('Second?', 2);
+    answer('Third?', 1);
+    cy.get('.alert-success').should('have.text', 'Your score: 2/3');
   });
 
-  it('should restart the quiz after completion', () => {
+  it('a new quiz replaces the finished screen and starts the score again', () => {
+    quizOf('First?');
     cy.mount(<Quiz />);
-    cy.get('button').contains('Start Quiz').click();
+    cy.contains('button', 'Start Quiz').click();
+    answer('First?', 1);
+    cy.get('.alert-success').should('have.text', 'Your score: 1/1');
 
-    // Answer questions
-    cy.get('button').contains('1').click();
-
-    // Restart the quiz
-    cy.get('button').contains('Take New Quiz').click();
-
-    // Verify the quiz is restarted
-    cy.get('.card').should('be.visible');
-    cy.get('h2').should('not.be.empty');
+    quizOf('Another?', 'Last?');
+    cy.contains('button', 'Take New Quiz').click();
+    cy.contains('h2', 'Another?').should('be.visible');
+    cy.contains('Quiz Completed').should('not.exist');
+    answer('Another?', 2);
+    answer('Last?', 1);
+    cy.get('.alert-success').should('have.text', 'Your score: 1/2');
   });
 
   const answerWith = (reply) => cy.intercept('GET', '/api/questions/random', reply);
@@ -124,11 +132,12 @@ describe('Quiz Component', () => {
 
   it('should stop waiting for a server that never answers', () => {
     const timeout = AbortSignal.timeout.bind(AbortSignal);
-    cy.stub(AbortSignal, 'timeout').callsFake(() => timeout(300));
+    cy.stub(AbortSignal, 'timeout').as('timeout').callsFake(() => timeout(300));
     answerWith({ fixture: 'questions.json', delay: 60000 });
     cy.mount(<Quiz />);
     cy.contains('button', 'Start Quiz').click();
     cy.contains('button', 'Loading').should('be.disabled');
+    cy.get('@timeout').should('have.been.calledWith', 75_000);
     cy.contains('could not be loaded').should('be.visible');
   });
 });
